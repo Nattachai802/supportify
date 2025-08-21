@@ -1,0 +1,31 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Env & secrets
+.env
+*.local
+.env.*.local
+
+# Build outputs
+dist/
+build/
+coverage/
+.cache/
+.vite/
+.eslintcache
+
+# OS/editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Uploads (ไฟล์แนบที่อัปโหลดตอนรันจริง)
+uploads/
+
+# Docker stuff
+docker-data/

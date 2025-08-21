@@ -1,0 +1,74 @@
+import { useState } from 'react'
+import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
+import SignupPage from './pages/SignupPage';
+import LoginPage from './pages/LoginPage';
+import ForgotPasswordPage from './pages/ForgotpasswordPage';
+import ResetPasswordPage from './pages/ResetpasswordPage';
+import ProtectedRoute from './components/ProtectedRoute';
+import CreateticketPage from './pages/CreateticketPage';
+import TicketListPage from './pages/TicketListPage';
+import EditTicketPage from './pages/EditTicketPage';
+import AllTickets from './pages/Admin/Alltickets';
+import TicketChatPage from './pages/TicketChatPage';
+import AdminUsersPage from './pages/Admin/UsersPage';
+import MyQueue from './pages/MyQueue';
+
+import './App.css'
+
+function App() {
+  return (
+      <Router>
+        <nav>
+          <Link to="/signup">สมัครสมาชิก</Link>
+          <Link to="/login">เข้าสู่ระบบ</Link>
+        </nav>
+        <Routes>
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+          <Route path='/create-ticket' element={
+            <ProtectedRoute>
+              <CreateticketPage />
+            </ProtectedRoute>
+          }>
+          </Route>
+          <Route path="/tickets" element={
+            <ProtectedRoute>
+              <TicketListPage />
+            </ProtectedRoute>
+          }/>
+          <Route path="/edit-ticket/:id" element={
+            <ProtectedRoute>
+              <EditTicketPage/>
+            </ProtectedRoute>
+          }/>
+          <Route path='/admin/all-tickets' element={
+            <ProtectedRoute>
+              <AllTickets />
+            </ProtectedRoute>
+          }/>
+          <Route path="/tickets/:id/chat" element={
+            <ProtectedRoute>
+              <TicketChatPage />
+            </ProtectedRoute>
+          }/>
+
+          <Route path="/admin/users" element={
+            <ProtectedRoute role="admin">
+              <AdminUsersPage />
+            </ProtectedRoute>
+          } />
+
+          <Route path="/my-queue" element={
+            <ProtectedRoute>
+              <MyQueue />
+            </ProtectedRoute>
+          } />
+
+        </Routes>
+      </Router>
+  );
+}
+
+export default App;
