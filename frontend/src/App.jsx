@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
 import SignupPage from './pages/SignupPage';
 import LoginPage from './pages/LoginPage';
@@ -12,16 +11,15 @@ import AllTickets from './pages/Admin/Alltickets';
 import TicketChatPage from './pages/TicketChatPage';
 import AdminUsersPage from './pages/Admin/UsersPage';
 import MyQueue from './pages/MyQueue';
+import UserProfile from './pages/Profile/UserProfile';
+import EditProfile from './pages/Profile/EditProfile';
+import ChangePassword from './pages/Profile/ChangePassword';
 
 import './App.css'
 
 function App() {
   return (
       <Router>
-        <nav>
-          <Link to="/signup">สมัครสมาชิก</Link>
-          <Link to="/login">เข้าสู่ระบบ</Link>
-        </nav>
         <Routes>
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -31,8 +29,22 @@ function App() {
             <ProtectedRoute>
               <CreateticketPage />
             </ProtectedRoute>
-          }>
-          </Route>
+          }/>
+          <Route path='/profile' element={
+            <ProtectedRoute>
+              <UserProfile />
+            </ProtectedRoute>
+          }/>
+          <Route path='/edit-profile' element={
+            <ProtectedRoute>
+              <EditProfile />
+            </ProtectedRoute>
+          }/>
+          <Route path='/change-password' element={
+            <ProtectedRoute>
+              <ChangePassword />
+            </ProtectedRoute>
+          }/>
           <Route path="/tickets" element={
             <ProtectedRoute>
               <TicketListPage />
@@ -53,19 +65,16 @@ function App() {
               <TicketChatPage />
             </ProtectedRoute>
           }/>
-
           <Route path="/admin/users" element={
             <ProtectedRoute role="admin">
               <AdminUsersPage />
             </ProtectedRoute>
           } />
-
           <Route path="/my-queue" element={
             <ProtectedRoute>
               <MyQueue />
             </ProtectedRoute>
           } />
-
         </Routes>
       </Router>
   );

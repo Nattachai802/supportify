@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import axios from '../api/axios'; // ✅ เปลี่ยนตรงนี้
+import axios from '../api/axios'; 
 import { useNavigate } from 'react-router-dom';
+import { Edit3, Trash2, MessageCircle, Clock, User, Calendar } from 'lucide-react';
+import FloatingNavFab from "../components/FloatingNavFab"; 
+import Particles from '../components/Particles';
+
 
 function TicketListPage() {
   const [tickets, setTickets] = useState([]);
@@ -9,59 +13,245 @@ function TicketListPage() {
   const navigate = useNavigate();
 
   const fetchTickets = async () => {
-    const res = await axios.get('/api/tickets'); // ✅ ไม่ต้องใส่ headers
-    setTickets(res.data);
+    const res = await axios.get('http://localhost:5000/api/tickets');
+    setTickets(Array.isArray(res.data) ? res.data : []); // แก้ตรงนี้
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm('คุณแน่ใจว่าต้องการลบ Ticket นี้?')) return;
-    await axios.delete(`/api/tickets/${id}`);
+    await axios.delete(`http://localhost:5000/api/tickets/${id}`);
     fetchTickets();
   };
 
-const handleCommentChange = (ticketId, value) => {
-  setComments({ ...comments, [ticketId]: value });
-};
-const handleCommentSubmit = async (e, ticketId) => {
-  e.preventDefault();
-  const comment = comments[ticketId];
-  if (!comment) return;
+  const handleCommentChange = (ticketId, value) => {
+    setComments({ ...comments, [ticketId]: value });
+  };
+  const handleCommentSubmit = async (e, ticketId) => {
+    e.preventDefault();
+    const comment = comments[ticketId];
+    if (!comment) return;
 
-  await axios.post(`/api/tickets/${ticketId}/comments`, { comment });
-  setComments({ ...comments, [ticketId]: '' });
-  fetchTickets(); // โหลดใหม่ (ถ้าอยากโชว์ comment ทันที)
-};
+    await axios.post(`http://localhost:5000/api/tickets/${ticketId}/comments`, { comment });
+    setComments({ ...comments, [ticketId]: '' });
+    fetchTickets(); // โหลดใหม่ (ถ้าอยากโชว์ comment ทันที)
+  };
 
   useEffect(() => {
     fetchTickets();
   }, []);
 
+  const getStatusConfig = (status) => {
+    switch (status) {
+      case "open":
+        return {
+          bg: "bg-[#10B981]",
+          text: "text-white",
+          label: "เปิด",
+          dotColor: "bg-green-400"
+        };
+      case "in_progress":
+        return {
+          bg: "bg-[#1E40AF]",
+          text: "text-white", 
+          label: "กำลังดำเนินการ",
+          dotColor: "bg-blue-400"
+        };
+      default:
+        return {
+          bg: "bg-[#374151]",
+          text: "text-white",
+          label: "ปิด",
+          dotColor: "bg-gray-400"
+        };
+    }
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('th-TH', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
   return (
-    <div>
-      <h2>รายการ Ticket</h2>
-      {tickets.length === 0 && <p>ไม่พบ Ticket</p>}
-      <ul>
-        {tickets.map(ticket => (
-          <li key={ticket._id}>
-            <strong>{ticket.title}</strong> - {ticket.status}
-            <button onClick={() => navigate(`/edit-ticket/${ticket._id}`)}>แก้ไข</button>
-            <button onClick={() => handleDelete(ticket._id)}>ลบ</button>
-            {/* ✅ ปุ่มเข้าแชท */}
-            <button onClick={() => navigate(`/tickets/${ticket._id}/chat`)}>
-              Open Chat
-            </button>
-            <form onSubmit={(e) => handleCommentSubmit(e, ticket._id)}>
-              <textarea
-                value={comments[ticket._id] || ''}
-                onChange={(e) => handleCommentChange(ticket._id, e.target.value)}
-              />
-              <button type="submit">ส่งความคิดเห็น</button>
-            </form>        
-          </li>
-        ))}
-      </ul>
+    <div className="min-h-screen  px-6 py-8">
+            <div className="fixed inset-0 w-full h-full z-0">
+        <Particles
+          particleColors={["#1E40AF", "#3B82F6", "#60A5FA"]}
+          particleCount={150}
+          particleSpread={10}
+          speed={0.05}
+          particleBaseSize={80}
+          moveParticlesOnHover={true}
+          alphaParticles={true}
+          disableRotation={false}
+        />
+      </div>
+
+        <div className="relative z-10">
+      <div className="max-w-7xl mx-auto">
+        <h2 className="text-3xl font-bold text-[#1E40AF] mb-8 flex items-center gap-3">
+          <div className="w-8 h-8 bg-[#1E40AF] rounded-lg flex items-center justify-center">
+            <span className="text-white text-lg">🎫</span>
+          </div>
+          รายการ Ticket
+        </h2>
+
+        {(!tickets || tickets.length === 0) && (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-2xl">📋</span>
+            </div>
+            <p className="text-[#374151] text-lg">ไม่พบ Ticket</p>
+            <p className="text-gray-500 text-sm mt-1">เริ่มต้นสร้าง Ticket แรกของคุณ</p>
+          </div>
+        )}
+
+        {/* Grid Layout - Responsive */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+          {(Array.isArray(tickets) ? tickets : []).map((ticket) => {
+            const statusConfig = getStatusConfig(ticket.status);
+            
+            return (
+              <div
+                key={ticket._id}
+                className="group relative bg-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100"
+              >
+                {/* Ticket Header */}
+                <div className={`${statusConfig.bg} px-6 py-4 relative`}>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className={`w-2 h-2 rounded-full ${statusConfig.dotColor} animate-pulse`}></div>
+                        <span className={`text-xs font-medium ${statusConfig.text} opacity-90`}>
+                          {statusConfig.label}
+                        </span>
+                      </div>
+                      <h3 className={`font-bold text-lg ${statusConfig.text} leading-tight`}>
+                        {ticket.title}
+                      </h3>
+                    </div>
+                    <div className="text-right">
+                      <div className={`text-xs ${statusConfig.text} opacity-75`}>
+                        ID: {ticket._id?.slice(-6)}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Decorative Pattern */}
+                  <div className="absolute top-0 right-0 w-20 h-20 opacity-10">
+                    <div className="absolute top-2 right-2 w-3 h-3 border-2 border-white rounded-full"></div>
+                    <div className="absolute top-6 right-6 w-2 h-2 border border-white rounded-full"></div>
+                    <div className="absolute top-3 right-8 w-1 h-1 bg-white rounded-full"></div>
+                  </div>
+                </div>
+
+                {/* Ticket Body */}
+                <div className="p-6">
+                  {/* Meta Info */}
+                  <div className="flex items-center gap-4 text-sm text-[#374151] mb-4">
+                    <div className="flex items-center gap-1">
+                      <Calendar className="w-4 h-4" />
+                      <span>{ticket.createdAt ? formatDate(ticket.createdAt) : 'ไม่ระบุ'}</span>
+                    </div>
+                    {ticket.assignedTo && (
+                      <div className="flex items-center gap-1">
+                        <User className="w-4 h-4" />
+                        <span>{ticket.assignedTo}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Description Preview */}
+                  {ticket.description && (
+                    <p className="text-gray-600 text-sm mb-4 line-clamp-2">
+                      {ticket.description}
+                    </p>
+                  )}
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-2 mb-4">
+                    <button
+                      onClick={() => navigate(`/edit-ticket/${ticket._id}`)}
+                      className="flex items-center gap-1 px-3 py-2 rounded-lg text-sm bg-yellow-50 text-yellow-700 hover:bg-yellow-100 border border-yellow-200 transition-colors"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                      แก้ไข
+                    </button>
+                    <button
+                      onClick={() => handleDelete(ticket._id)}
+                      className="flex items-center gap-1 px-3 py-2 rounded-lg text-sm bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      ลบ
+                    </button>
+                    <button
+                      onClick={() => navigate(`/tickets/${ticket._id}/chat`)}
+                      className="flex items-center gap-1 px-3 py-2 rounded-lg text-sm bg-[#1E40AF] text-white hover:bg-blue-700 transition-colors flex-1 justify-center"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      แชท
+                    </button>
+                  </div>
+
+                  {/* Comment Form */}
+                  <form
+                    onSubmit={(e) => handleCommentSubmit(e, ticket._id)}
+                    className="border-t border-gray-100 pt-4"
+                  >
+                    <label className="block text-sm font-medium text-[#374151] mb-2">
+                      💬 แสดงความคิดเห็น
+                    </label>
+                    <textarea
+                      value={comments[ticket._id] || ""}
+                      onChange={(e) => handleCommentChange(ticket._id, e.target.value)}
+                      rows={2}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm
+                                focus:outline-none focus:ring-2 focus:ring-[#1E40AF] focus:border-transparent
+                                placeholder:text-gray-400 resize-none"
+                      placeholder="พิมพ์ความคิดเห็นของคุณ..."
+                    />
+                    <div className="flex justify-end mt-3">
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-lg text-sm bg-[#10B981] text-white hover:bg-green-600 
+                                  transition-colors font-medium flex items-center gap-1"
+                      >
+                        ส่งความคิดเห็น
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* Ticket Perforation */}
+                <div className="absolute left-0 top-20 w-full h-4 flex justify-center">
+                  <div className="flex gap-2">
+                    {[...Array(12)].map((_, i) => (
+                      <div key={i} className="w-1 h-1 bg-gray-200 rounded-full"></div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      </div>
+
+      {/* Floating FAB */}
+      <FloatingNavFab
+        items={[
+          { label: "ข้อมูลผู้ใช้งาน", to: "/profile", icon: "👤" },
+          { label: "ดูรายการ Ticket", to: "/tickets", icon: "📋" },
+          { label: "สร้าง Ticket ใหม่", to: "/create-ticket", icon: "📝" },
+        ]}
+      />
     </div>
   );
+
 }
 
 export default TicketListPage;

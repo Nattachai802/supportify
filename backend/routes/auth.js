@@ -3,8 +3,10 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const nodemailer = require('nodemailer');
+const crypto = require('crypto');
 
 const User = require('../models/User');
+const InvalidToken = require('../models/InvalidToken');
 
 //POST /auth/signup - Register a new user
 router.post('/signup', async (req, res) => {
@@ -114,6 +116,23 @@ router.post('/reset-password/:token', async (req, res) => {
   await user.save();
 
   res.json({ message: 'รีเซ็ตรหัสผ่านสำเร็จแล้ว' });
+});
+
+// POST /auth/logout - Logout user and blacklist token
+router.post('/logout', async (req, res) => {
+  const authHeader = req.header('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(400).json({ message: 'No token provided' });
+  }
+
+  const token = authHeader.split(' ')[1];
+  try {
+    await InvalidToken.create({ token });
+    res.status(200).json({ message: 'Logged out successfully' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
 });
 
 module.exports = router;

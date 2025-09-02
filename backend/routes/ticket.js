@@ -149,7 +149,7 @@ router.get('/agent_assign', authenticate, isAgentOrAdmin, async (req, res) => {
 });
 
 //
-router.post('/:id/comments/attachments', authenticate, isAgentOrAdmin, uploader.array('attachments', 10), async (req, res) => {
+router.post('/:id/comments/attachments', authenticate, uploader.array('attachments', 10), async (req, res) => {
   try {
     const ticket = await Ticket.findById(req.params.id).select('_id userId assignee');
     if (!ticket) {
@@ -239,7 +239,7 @@ router.patch('/:id/status', authenticate, isAgentOrAdmin , async(req,res) => {
 
 
 //POST /api/tickets/comment/:id - เพิ่ม Comment ใน Ticket
-router.post('/:id/comments', authenticate, isAgentOrAdmin,async (req, res) => {
+router.post('/:id/comments', authenticate, async (req, res) => {
   try {
     const { comment = null, attachments = [] } = req.body;
     const ticket = await Ticket.findById(req.params.id);
@@ -247,12 +247,15 @@ router.post('/:id/comments', authenticate, isAgentOrAdmin,async (req, res) => {
       return res.status(404).json({ message: 'Ticket not found' });
     }
 
-    const isOwner    = ticket.userId && String(ticket.userId) === String(req.user.id);
+    const isOwner = ticket.userId && String(ticket.userId) === String(req.user.id);
     const isAssignee = ticket.assignee && String(ticket.assignee) === String(req.user.id);
-    const isAdmin    = req.user.role === 'admin';
+    const isAdmin = req.user.role === 'admin';
 
     if (!isOwner && !isAssignee && !isAdmin) {
-      return res.status(403).json({ message: 'Unauthorized to add attachments' });
+      return res.status(403).json({ 
+        message: 'Unauthorized to add attachments',
+        permissions: { isOwner, isAssignee, isAdmin } // Attach permissions to the response
+      });
     }
 
     const att = Array.isArray(attachments) ? attachments.map(a => {
@@ -269,14 +272,18 @@ router.post('/:id/comments', authenticate, isAgentOrAdmin,async (req, res) => {
       userId: req.user.id,
       comment: comment === undefined ? null : comment, // ถ้า undefined ให้เป็น null
       attachments: att
-    }
+    };
     ticket.comments.push(newComment);
     await ticket.save();
     const populated = await Ticket.findById(req.params.id)
           .populate('userId', 'username email')
           .populate('assignee', 'username email')
           .populate('comments.userId', 'username');
-    res.status(201).json({ message: 'Comment added', ticket: populated });
+    res.status(201).json({ 
+      message: 'Comment added', 
+      ticket: populated,
+      permissions: { isOwner, isAssignee, isAdmin } // Attach permissions to the response
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Failed to add comment' });
@@ -284,21 +291,36 @@ router.post('/:id/comments', authenticate, isAgentOrAdmin,async (req, res) => {
 
 });
 
-
 // GET /api/tickets/:id - ดู Ticket ตาม ID (ลูกค้าเห็นของตัวเอง)
 router.get('/:id', authenticate, async (req, res) => {
   try {
     const ticket = await Ticket.findById(req.params.id)
-      .populate('comments.userId', 'username'); // ✅ เพิ่ม populate
+      .populate('userId', 'username email')
+      .populate('assignee', 'username email')
+      .populate('comments.userId', 'username');
 
-    const isOwner = ticket.userId.toString() === req.user.id;
+    if (!ticket) {
+      return res.status(404).json({ message: 'Ticket not found' });
+    }
+
+    const isOwner = ticket.userId && ticket.userId._id ? 
+                   ticket.userId._id.toString() === req.user.id : 
+                   ticket.userId.toString() === req.user.id;
+    
+    const isAssignee = ticket.assignee && ticket.assignee._id ?
+                      ticket.assignee._id.toString() === req.user.id :
+                      ticket.assignee && ticket.assignee.toString() === req.user.id;
+    
     const isAdmin = req.user.role === 'admin';
-    if (!ticket || (!isOwner && !isAdmin)) {
+
+    if (!isOwner && !isAdmin && !isAssignee) {
       return res.status(403).json({ message: 'Unauthorized' });
     }
+
     res.status(200).json(ticket);
   } catch (err) {
-    res.status(404).json({ message: 'Ticket not found' });
+    console.error('Error fetching ticket:', err);
+    res.status(500).json({ message: 'Failed to fetch ticket' });
   }
 });
 
