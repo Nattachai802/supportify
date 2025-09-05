@@ -43,6 +43,8 @@ export default function FloatingNavFab({ items = [] }) {
       ? [
           { label: "ดู Ticket ทั้งหมด", to: "/admin/all-tickets", icon: "📑" },
           { label: "จัดการผู้ใช้", to: "/admin/users", icon: "👤" },
+          { label: "ดู Audit Log", to: "/admin/audit", icon: "🕵️‍♂️" },
+          { label: "Dashboard", to: "/dashboard", icon: "📊" },
         ]
       : []),
     ...(user?.role === "agent"

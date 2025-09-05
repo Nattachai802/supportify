@@ -9,17 +9,25 @@ import Particles from '../components/Particles';
 function TicketListPage() {
   const [tickets, setTickets] = useState([]);
   const [comments, setComments] = useState({});
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const navigate = useNavigate();
 
+  // ย้ายออกมา
   const fetchTickets = async () => {
-    const res = await axios.get('http://localhost:5000/api/tickets');
-    setTickets(Array.isArray(res.data) ? res.data : []); // แก้ตรงนี้
+    const res = await axios.get(`http://localhost:5000/api/tickets?page=${page}&limit=10`);
+    setTickets(res.data.data);
+    setTotalPages(res.data.totalPages);
   };
+
+  useEffect(() => {
+    fetchTickets();
+  }, [page]);
 
   const handleDelete = async (id) => {
     if (!window.confirm('คุณแน่ใจว่าต้องการลบ Ticket นี้?')) return;
-    await axios.delete(`http://localhost:5000/api/tickets/${id}`);
+    await axios.delete(`้http://localhost:5000/api/tickets/${id}`);
     fetchTickets();
   };
 
@@ -35,10 +43,6 @@ function TicketListPage() {
     setComments({ ...comments, [ticketId]: '' });
     fetchTickets(); // โหลดใหม่ (ถ้าอยากโชว์ comment ทันที)
   };
-
-  useEffect(() => {
-    fetchTickets();
-  }, []);
 
   const getStatusConfig = (status) => {
     switch (status) {
@@ -237,6 +241,127 @@ function TicketListPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* Pagination Controls - Enhanced Version */}
+        <div className="flex flex-col items-center gap-4 mt-10 mb-6">
+          {/* Page Information */}
+          <div className="text-sm text-[#6B7280]">
+            แสดง <span className="font-medium text-[#1E40AF]">{tickets.length}</span> รายการ
+            จากทั้งหมด <span className="font-medium text-[#1E40AF]">{totalPages * 10}</span> รายการ
+          </div>
+          
+          {/* Pagination Buttons */}
+          <div className="inline-flex items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white shadow-sm p-1">
+            {/* First Page Button */}
+            <button 
+              onClick={() => setPage(1)} 
+              disabled={page === 1}
+              className={`w-9 h-9 flex items-center justify-center rounded-md text-sm ${
+                page === 1 
+                  ? 'text-gray-400 cursor-not-allowed' 
+                  : 'text-gray-700 hover:bg-blue-50 hover:text-[#1E40AF]'
+              }`}
+              aria-label="First page"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+            </button>
+            
+            {/* Previous Button */}
+            <button 
+              onClick={() => setPage(page - 1)} 
+              disabled={page === 1}
+              className={`w-9 h-9 flex items-center justify-center rounded-md text-sm ${
+                page === 1 
+                  ? 'text-gray-400 cursor-not-allowed' 
+                  : 'text-gray-700 hover:bg-blue-50 hover:text-[#1E40AF]'
+              }`}
+              aria-label="Previous page"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            
+            {/* Page Numbers */}
+            {[...Array(Math.min(5, totalPages))].map((_, i) => {
+              // Calculate which page numbers to show
+              let pageNum;
+              if (totalPages <= 5) {
+                // If 5 or fewer pages, show all
+                pageNum = i + 1;
+              } else if (page <= 3) {
+                // If near start, show 1,2,3,4,5
+                pageNum = i + 1;
+              } else if (page >= totalPages - 2) {
+                // If near end, show last 5 pages
+                pageNum = totalPages - 4 + i;
+              } else {
+                // Otherwise show current and 2 on each side
+                pageNum = page - 2 + i;
+              }
+              
+              return (
+                <button
+                  key={i}
+                  onClick={() => setPage(pageNum)}
+                  className={`w-9 h-9 flex items-center justify-center rounded-md text-sm font-medium ${
+                    page === pageNum 
+                      ? 'bg-[#1E40AF] text-white shadow-sm' 
+                      : 'text-gray-700 hover:bg-blue-50 hover:text-[#1E40AF]'
+                  }`}
+                  aria-label={`Page ${pageNum}`}
+                  aria-current={page === pageNum ? 'page' : undefined}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+            
+            {/* Next Button */}
+            <button 
+              onClick={() => setPage(page + 1)} 
+              disabled={page === totalPages}
+              className={`w-9 h-9 flex items-center justify-center rounded-md text-sm ${
+                page === totalPages 
+                  ? 'text-gray-400 cursor-not-allowed' 
+                  : 'text-gray-700 hover:bg-blue-50 hover:text-[#1E40AF]'
+              }`}
+              aria-label="Next page"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+            
+            {/* Last Page Button */}
+            <button 
+              onClick={() => setPage(totalPages)} 
+              disabled={page === totalPages}
+              className={`w-9 h-9 flex items-center justify-center rounded-md text-sm ${
+                page === totalPages 
+                  ? 'text-gray-400 cursor-not-allowed' 
+                  : 'text-gray-700 hover:bg-blue-50 hover:text-[#1E40AF]'
+              }`}
+              aria-label="Last page"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline></svg>
+            </button>
+          </div>
+          
+          {/* Page Selector Dropdown (optional) */}
+          {totalPages > 5 && (
+            <div className="flex items-center gap-2 text-sm text-[#374151] mt-2">
+              <span>ไปที่หน้า:</span>
+              <select
+                value={page}
+                onChange={(e) => setPage(Number(e.target.value))}
+                className="border border-gray-300 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E40AF] focus:border-transparent"
+              >
+                {[...Array(totalPages)].map((_, i) => (
+                  <option key={i} value={i + 1}>
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </div>
       </div>

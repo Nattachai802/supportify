@@ -14,6 +14,8 @@ import MyQueue from './pages/MyQueue';
 import UserProfile from './pages/Profile/UserProfile';
 import EditProfile from './pages/Profile/EditProfile';
 import ChangePassword from './pages/Profile/ChangePassword';
+import AuditLogPage from './pages/Admin/AuditLogPage';
+import Dashboard from './pages/Dashboard';
 
 import './App.css'
 
@@ -28,6 +30,16 @@ function App() {
           <Route path='/create-ticket' element={
             <ProtectedRoute>
               <CreateticketPage />
+            </ProtectedRoute>
+          }/>
+          <Route path='/Dashboard' element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }/>
+          <Route path='/admin/audit' element={
+            <ProtectedRoute role="admin">
+              <AuditLogPage />
             </ProtectedRoute>
           }/>
           <Route path='/profile' element={

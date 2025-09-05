@@ -48,10 +48,14 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-white-50 flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        {/* โลโก้/ชื่อระบบแบบมินิมอล */}
+        {/* โลโก้/ชื่อระบบ */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#1E40AF]">
-            <span className="text-white font-bold">S</span>
+          <div className="flex justify-center">
+            <img 
+              src="/Supportify.png" 
+              alt="Supportify Logo" 
+              className="h-16 w-auto"
+            />
           </div>
           <h1 className="mt-3 text-2xl font-bold text-[#1E40AF]">
             Supportify

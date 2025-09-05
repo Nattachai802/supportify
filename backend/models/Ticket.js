@@ -43,5 +43,5 @@ const ticketSchema = new mongoose.Schema({
 
 ticketSchema.index({ updatedAt: -1 }); // สำหรับการเรียงลำดับตามวันที่อัปเดต
 ticketSchema.index({ status: 1, department: 1, priority: 1 });
-ticketSchema.index({ title: 'text', description: 'text' });
+ticketSchema.index({ title: 'text', description: 'text', 'comments.comment': 'text' });
 module.exports = mongoose.model('Ticket', ticketSchema);

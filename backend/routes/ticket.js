@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const mime = require('mime-types');
+const { logAudit, actorFromReq, ctxFromReq } = require('../utils/audit');
 
 const Ticket = require('../models/Ticket');
 const authenticate = require('../middleware/auth'); // JWT middleware
@@ -35,8 +36,25 @@ router.post('/', authenticate, async (req, res) => {
 // GET /api/tickets - ดู Ticket ทั้งหมดของผู้ใช้ที่ล็อกอินอยู่
 router.get('/', authenticate, async (req, res) => {
   try {
-    const tickets = await Ticket.find({ userId: req.user.id });
-    res.status(200).json(tickets);
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+    const skip = (page - 1) * limit;
+
+    const [tickets, total] = await Promise.all([
+      Ticket.find({ userId: req.user.id })
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Ticket.countDocuments({ userId: req.user.id })
+    ]);
+
+    res.status(200).json({
+      data: tickets,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    });
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch tickets' });
   }
@@ -181,10 +199,10 @@ router.post('/:id/comments/attachments', authenticate, uploader.array('attachmen
 });
 
 //PATCH Update Ticket Status
-router.patch('/:id/status', authenticate, isAgentOrAdmin , async(req,res) => {
+router.patch('/:id/status', authenticate, isAgentOrAdmin, async(req, res) => {
   try {
-    const {status: to,closingReason} = req.body;
-    const allowed = ['open','in_progress','closed'];
+    const {status: to, closingReason} = req.body;
+    const allowed = ['open', 'in_progress', 'closed'];
     if (!allowed.includes(to)) {
       return res.status(400).json({ message: 'Invalid status' });
     }
@@ -199,13 +217,13 @@ router.patch('/:id/status', authenticate, isAgentOrAdmin , async(req,res) => {
       return res.status(403).json({ message: 'Unauthorized to update status' });
     }
 
-    const from = ticket.status;
+    const prev = ticket.status; // เก็บ status เดิม
     const nextOf = {open: ['in_progress'], in_progress: ['closed'], closed: []};
-    const isForward = nextOf[from]?.includes(to);
-    const isBackward = nextOf[to]?.includes(from);
+    const isForward = nextOf[prev]?.includes(to);
+    const isBackward = nextOf[to]?.includes(prev);
 
     if (!isAdmin && (isBackward || !isForward)) {
-      return res.status(400).json({ message: `Invalid transition ${from} -> ${to} (agent)` });
+      return res.status(400).json({ message: `Invalid transition ${prev} -> ${to} (agent)` });
     }
 
     if (to === 'closed' && !String(closingReason || '').trim()) {
@@ -216,14 +234,24 @@ router.patch('/:id/status', authenticate, isAgentOrAdmin , async(req,res) => {
     ticket.updatedAt = new Date();
     ticket.closingReason = (to === 'closed') ? String(closingReason).trim() : null;
     ticket.statusHistory.push({
-      from,
+      from: prev,
       to,
       by: req.user.id,
       at: new Date(),
       reason: to === 'closed' ? String(closingReason).trim() : undefined
-
     });
     await ticket.save();
+
+    await logAudit({
+      action: 'ticket.status_changed',
+      actor: actorFromReq(req),
+      target: { ticketId: ticket._id },
+      from: prev,
+      to: ticket.status,
+      reason: ticket.closingReason || null,
+      meta: { statusHistoryId: ticket.statusHistory?.slice(-1)[0]?._id || null },
+      ...ctxFromReq(req),
+    });
 
     const populated = await Ticket.findById(ticket._id)
       .populate('userId', 'username email')
@@ -362,36 +390,61 @@ router.delete('/:id', authenticate, async (req, res) => {
   }
 });
 
-router.patch('/:id/assign', authenticate , isAdmin ,async(req, res) => {
+router.patch('/:id/assign', authenticate, isAdmin, async (req, res) => {
   const { assigneeId, department } = req.body;
 
   const allow = ['technical', 'billing', 'sales', 'support', 'other'];
 
+  // ตรวจสอบว่า department ถูกต้องหรือไม่
   if (department && !allow.includes(department)) {
     return res.status(400).json({ message: 'Invalid department' });
-  };
-
-  const update = {};
-  if (assigneeId !== undefined) update.assignee = assigneeId || null;
-  if (department !== undefined) update.department = department || null;
+  }
 
   try {
-    const Update = await Ticket.findByIdAndUpdate(
+    // ดึง Ticket ก่อนการอัปเดตเพื่อเก็บค่าเดิม
+    const ticket = await Ticket.findById(req.params.id);
+    if (!ticket) {
+      return res.status(404).json({ message: 'Ticket not found' });
+    }
+
+    const oldAssignee = ticket.assignee; // เก็บผู้รับผิดชอบก่อนหน้า
+
+    // เตรียมข้อมูลสำหรับการอัปเดต
+    const update = {};
+    if (assigneeId !== undefined) update.assignee = assigneeId || null;
+    if (department !== undefined) update.department = department || null;
+
+    // อัปเดต Ticket
+    const updatedTicket = await Ticket.findByIdAndUpdate(
       req.params.id,
       update,
       { new: true }
     )
-    .populate('userId', 'username email')
-    .populate('assignee', 'username email')
-    .populate('comments.userId', 'username');
+      .populate('userId', 'username email')
+      .populate('assignee', 'username email')
+      .populate('comments.userId', 'username');
 
-    if (!Update) return res.status(404).json({ message: 'Ticket not found' });
-    return res.status(200).json({ message: 'Ticket updated', ticket: Update });
+    if (!updatedTicket) {
+      return res.status(404).json({ message: 'Ticket not found after update' });
+    }
 
-  } catch(err) {
+    // บันทึก Audit Log
+    await logAudit({
+      action: 'ticket.assignee_changed',
+      actor: actorFromReq(req),
+      target: { ticketId: updatedTicket._id },
+      from: oldAssignee?._id || null,
+      to: updatedTicket.assignee || null,
+      reason: req.body?.reason || null,
+      meta: { department: updatedTicket.department || null },
+      ...ctxFromReq(req),
+    });
+
+    return res.status(200).json({ message: 'Ticket updated', ticket: updatedTicket });
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ message: 'Failed to assign ticket' });
   }
-
 });
 
 module.exports = router;

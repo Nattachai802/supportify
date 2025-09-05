@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Authenticate = require('../middleware/auth'); // JWT middleware
 const isAdmin = require('../middleware/isAdmin');
+const { logAudit, actorFromReq, ctxFromReq } = require('../utils/audit');
 
 // GET /api/users - List users with optional filters and pagination (admin only)
 router.get('/', Authenticate, isAdmin, async (req, res) => {
@@ -61,6 +62,7 @@ router.get('/', Authenticate, isAdmin, async (req, res) => {
 });
 
 // PATCH /api/users/:id/role - Update user role (admin only)
+//FIXME: เพิ่ม logging
 router.patch('/:id/role', Authenticate, isAdmin, async (req, res) => {
   try {
     const { role } = req.body;
@@ -69,6 +71,7 @@ router.patch('/:id/role', Authenticate, isAdmin, async (req, res) => {
     // ป้องกันการลดตำแหน่งแอดมินคนสุดท้าย
     const target = await User.findById(req.params.id).select('_id role');
     if (!target) return res.status(404).json({ message: 'User not found' });
+    const oldRole = target.role; // เก็บ role เดิมไว้
     if (target.role === 'admin' && role !== 'admin') {
       const adminCount = await User.countDocuments({ role: 'admin', _id: { $ne: target._id } });
       if (adminCount === 0) {
@@ -81,6 +84,17 @@ router.patch('/:id/role', Authenticate, isAdmin, async (req, res) => {
       { role },
       { new: true }
     ).select('_id username email role department');
+
+    await logAudit({
+      action: 'user.role_updated',
+      actor: actorFromReq(req),
+      target: { userId: target._id },
+      from: oldRole,
+      to: updated.role,
+      reason: req.body?.reason || null,
+      meta: null,
+      ...ctxFromReq(req),
+    });
     return res.json({ user: updated });
   } catch (err) {
     console.error(err);

@@ -50,8 +50,12 @@ function SignupPage() {
       <div className="w-full max-w-md bg-white border border-gray-200 shadow-lg rounded-2xl p-8">
         {/* Logo */}
         <div className="flex flex-col items-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-[#1E40AF] shadow">
-            <span className="text-white font-bold text-2xl">S</span>
+          <div className="flex justify-center">
+            <img 
+              src="/Supportify.png" 
+              alt="Supportify Logo" 
+              className="h-16 w-auto"
+            />
           </div>
           <h1 className="mt-3 text-2xl font-bold text-[#1E40AF]">
             สมัครสมาชิก

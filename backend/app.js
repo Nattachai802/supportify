@@ -4,7 +4,10 @@ const dotenv = require('dotenv');
 const authRoutes = require('./routes/auth');
 const ticketRoutes = require('./routes/ticket');
 const userRoutes = require('./routes/user');
-const userMe = require('./routes/userme')
+const userMe = require('./routes/userme');
+const autdit = require('./routes/audit');
+const Dashboard = require('./routes/dashboard');
+const ticketAudit = require('./routes/tickets.audit');
 const cors = require('cors'); 
 const path = require('path');
 
@@ -37,5 +40,11 @@ mongoose.connect(process.env.MONGO_URI, {
   app.use('/api/users', userRoutes);
 
   app.use('/api', userMe);
+
+  app.use('/api/audit', autdit);
+
+  app.use('/api/tickets', ticketAudit);
+
+  app.use('/api/dashboard', Dashboard);
 
 module.exports = app;
